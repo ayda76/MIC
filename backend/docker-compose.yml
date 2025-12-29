@@ -1,0 +1,134 @@
+version: "3.9"
+
+services:
+  # RabbitMQ (Message Broker)
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+
+  # Redis (برای Celery result backend و cache)
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  # -----------------------------
+  # Profile Service
+  # -----------------------------
+  profile_db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: profile_db
+      POSTGRES_USER: profile_user
+      POSTGRES_PASSWORD: profile_pass
+    volumes:
+      - profile_db_data:/var/lib/postgresql/data
+
+  profile_service:
+    build: ./profile_service
+    env_file:
+      - ./profile_service/.env.docker
+    ports:
+      - "8001:8000"
+    volumes:
+      - ./profile_service:/app
+    depends_on:
+      - profile_db
+      - rabbitmq
+      - redis
+
+  profile_celery:
+    build: ./profile_service
+    env_file:
+      - ./profile_service/.env.docker
+    command: celery -A profile_service worker -l info
+    volumes:
+      - ./profile_service:/app
+    depends_on:
+      - profile_db
+      - rabbitmq
+      - redis
+
+  # -----------------------------
+  # Order Service
+  # -----------------------------
+  order_db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: order_db
+      POSTGRES_USER: order_user
+      POSTGRES_PASSWORD: order_pass
+    volumes:
+      - order_db_data:/var/lib/postgresql/data
+
+  order_service:
+    build: ./order_service
+    env_file:
+      - ./order_service/.env.docker
+    ports:
+      - "8002:8000"
+    volumes:
+      - ./order_service:/app
+    depends_on:
+      - order_db
+      - rabbitmq
+      - redis
+
+  order_celery:
+    build: ./order_service
+    env_file:
+      - ./order_service/.env.docker
+    command: celery -A order_service worker -l info
+    volumes:
+      - ./order_service:/app
+    depends_on:
+      - order_db
+      - rabbitmq
+      - redis
+
+  # -----------------------------
+  # Product Service
+  # -----------------------------
+  product_db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: product_db
+      POSTGRES_USER: product_user
+      POSTGRES_PASSWORD: product_pass
+    volumes:
+      - product_db_data:/var/lib/postgresql/data
+
+  product_service:
+    build: ./product_service
+    env_file:
+      - ./product_service/.env.docker
+    ports:
+      - "8003:8000"
+    volumes:
+      - ./product_service:/app
+    depends_on:
+      - product_db
+      - rabbitmq
+      - redis
+
+  product_celery:
+    build: ./product_service
+    env_file:
+      - ./product_service/.env.docker
+    command: celery -A product_service worker -l info
+    volumes:
+      - ./product_service:/app
+    depends_on:
+      - product_db
+      - rabbitmq
+      - redis
+
+volumes:
+  profile_db_data:
+  order_db_data:
+  product_db_data:
